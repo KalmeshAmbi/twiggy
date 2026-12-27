@@ -1,4 +1,7 @@
 .env
+.env.*
+*.pem
+*.key
 .venv/
 .python/
 .uv-cache/
@@ -10,7 +13,10 @@ __pycache__/
 .mypy_cache/
 data/
 evidence/
-evals/results/latest.*
+evals/results/*
+!evals/results/latest.json
+!evals/results/latest.csv
+!evals/results/latest.md
 !.env.example
 .python-lint-backup/
 .venv-lint-backup/

@@ -15,8 +15,8 @@
 | Voice and Hinglish | app/static/app.js, app/agent | Browser-dependent speech input and optional read-aloud. Basic Hinglish constraint parsing and Gemini language instructions. Speech and multilingual acceptance checks pending |
 | Time of day | app/static/app.js | Meal suggestion based on the current India time |
 | Group orders and weather | Optional | Pending |
-| Release | Dockerfile, compose.yaml, .github/workflows/ci.yml | Local Windows verification. Clean Compose startup, remote deployment and GitHub publication pending |
+| Release | Dockerfile, compose.yaml, deploy/aws, .github/workflows/ci.yml | Compose started successfully on AWS EC2. HTTPS storefront, readiness and unauthenticated MCP rejection verified. Public source publication and authenticated remote MCP testing pending. |
 
 The browser test captured the home page at 375, 390, 768, 1024 and 1440 pixels. The local run used the isolated twiggy_test database and a simulator speed of 300. The test fixture restores the original restaurant hours and dish price after verification. The evaluator used the original catalogue.
 
-Use a new public repository created after the brief unlock. Confirm the unlock date and publication authority before pushing. The project excludes credentials, database files, the supplied data archive, local evaluation reports and developer environments.
+Use a new public repository created after the brief unlock. Confirm the unlock date and publication authority before pushing. The repository includes the [local evaluation reports](evals/results/latest.md). Credentials, database files, the supplied data archive and developer environments stay private.

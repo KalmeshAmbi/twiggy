@@ -90,6 +90,8 @@ uv run python -m evals.run
 
 The evaluator issues fresh tokens, streams replies and traces, inspects the final cart and orders, and submits one approval after a preview. Reports are written to evals/results/latest.{json,csv,md}. The scorer uses automated checks and heuristics. Review the traces for semantic accuracy.
 
+The committed local run is available as a [Markdown report](evals/results/latest.md), [CSV report](evals/results/latest.csv) and [JSON report](evals/results/latest.json).
+
 ### Measured results
 
 On 27 December 2026 the local menu assistant completed all 40 official requests through HTTP, MCP and seeded PostgreSQL. The automated scorer recorded 39 successes (97.5%), zero detected constraint violations and 1.375 tool calls per case. Mean latency was 259 ms, median 204.5 ms and p95 651 ms. This run used zero model tokens and cost $0 in provider fees. The one failed request asked for chicken biryani in Pune. The catalogue contains no chicken biryani in Pune, so the assistant asked for an alternative instead of placing an order.
@@ -100,4 +102,15 @@ The Python MCP smoke client discovered 17 tools and placed and tracked a simulat
 
 ## Deployment
 
-Use HTTPS, a strong database password, secure cookies, a restricted origin list, a private database and an unbuffered reverse proxy for SSE and MCP. Enable the evaluation endpoint only when needed. Check /ready and run the MCP smoke client against the deployed base URL. Public submission needs a newly created GitHub repository after the brief unlock and explicit publication approval.
+The AWS EC2 demo is available at [twiggy-kalmesh.duckdns.org](https://twiggy-kalmesh.duckdns.org/). The [readiness endpoint](https://twiggy-kalmesh.duckdns.org/ready) confirmed 120 restaurants and 3,000 dishes. The public MCP endpoint returned HTTP 401 when called without a token.
+
+On an Ubuntu server with Docker and the Compose plugin, point your DNS record at its public IP and permit inbound TCP on ports 80 and 443. From a fresh copy of the project, configure the private environment and start the production stack.
+
+```sh
+bash deploy/aws/configure.sh
+sudo docker compose -f compose.yaml -f deploy/aws/compose.yaml up -d --build --wait
+```
+
+The AWS override uses Caddy for HTTPS and an unbuffered reverse proxy for SSE and MCP, enables secure cookies, restricts browser origins and keeps PostgreSQL on the internal network. When EC2 assigns a new public IP after a stop and start, update the DNS record for the same hostname.
+
+The evaluation token endpoint is disabled on the public demo. For an authorized evaluation deployment set `TWIGGY_EVAL_ENABLED=true`, recreate the web service and run `uv run python -m scripts.mcp_smoke --base https://your-hostname`. A complete remote authenticated MCP and live Gemini evaluation are still pending. Public submission requires a repository created after the brief unlock and publication approval.
