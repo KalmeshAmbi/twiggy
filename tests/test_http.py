@@ -272,3 +272,46 @@ async def test_cancel_and_event_stream_reconnect(account):
                 if line.startswith("id: "):
                     assert int(line[4:]) > first_id
                     break
+
+
+async def test_budget_reset_preserves_safety(account):
+    await turn(account, str(uuid4()), "Find a vegetarian dosa under ₹300")
+    assert (await account.get("/api/cart")).json()["spendingLimit"] == 299.99
+    assert (await account.post("/api/cart/items", json={"dishId": "D0001"})).status_code == 409
+    assert (await account.delete("/api/cart/budget")).json()["spendingLimit"] is None
+    assert (await add_dosa(account))["total"] == 343
+    assert (await account.post("/api/cart/items", json={"dishId": "D0010"})).json()[
+        "code"
+    ] == "ALLERGEN"
+
+
+async def test_browser_address_and_chat_payment(client, base_url, test_db):
+    user = {"email": f"test-{uuid4()}@example.test", "password": "test-only-password"}
+    assert (await client.post("/api/auth/signup", json=user)).status_code == 201
+    client.headers["X-CSRF-Token"] = client.cookies["twiggy_csrf"]
+    await add_dosa(client)
+    draft = await client.post("/api/orders/preview", json={"paymentMethod": "COD"})
+    assert draft.json()["code"] == "ADDRESS_REQUIRED"
+    delivery = {"city": "Bengaluru", "address": "10 Example Road", "pin": "560001"}
+    invalid = await client.put("/api/profile/address", json=delivery | {"pin": "400001"})
+    assert invalid.status_code == 422
+    assert (await client.put("/api/profile/address", json=delivery)).status_code == 200
+    assert (await client.post("/api/orders/preview")).json()["code"] == "PAYMENT_REQUIRED"
+    assert (
+        await client.post("/api/orders/preview", json={"paymentMethod": "CARD", "cvv": "000"})
+    ).status_code == 422
+    conversation = str(uuid4())
+    assert "payment_required" in [name for name, _ in await turn(client, conversation, "preview")]
+    await turn(client, conversation, "yes")
+    assert (await client.get("/api/orders")).json() == []
+    events = await turn(client, conversation, "pay by UPI")
+    assert any(name == "preview" and data["paymentMethod"] == "UPI" for name, data in events)
+    assert (await client.get("/api/orders")).json() == []
+    events = await turn(client, conversation, "yes")
+    order_id = next(data["orderId"] for name, data in events if name == "order")
+    tracking = (await client.get("/api/orders/" + order_id)).json()
+    assert tracking["paymentMethod"] == "UPI"
+    assert tracking["deliveryAddress"] == "10 Example Road, Bengaluru 560001"
+    profile = (await client.get("/api/profile")).json()
+    await client.put("/api/profile", json=profile | {"city": "Mumbai"})
+    assert (await client.get("/api/profile")).json()["address"] == ""

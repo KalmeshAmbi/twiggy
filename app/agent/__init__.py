@@ -20,11 +20,12 @@ from app import auth, commerce
 from app.agent.constraints import CANCEL, CONFIRM, HIGH_CONFIRM, NEGATION, read_constraints
 from app.agent.conversation import commerce_turn, offline_answer, permits_cart_tools
 from app.agent.local import local_reply
+from app.commerce.schemas import Cart
 from app.config import settings
 from app.db import Session
 from app.db.models import Conversation, Credential
 from app.mcp_server.client import connect
-from app.policies import DomainError, now
+from app.policies import DomainError, Profile, now
 
 LOGGER = logging.getLogger(__name__)
 PROMPT = Path(__file__).with_name("prompt_v2.txt").read_text(encoding="utf-8")
@@ -202,7 +203,7 @@ def preview_text(body: dict) -> str:
     return (
         f"{items}. Subtotal ₹{body['subtotal']:,.2f}. Fees ₹{body['fees']:,.2f}. "
         f"Total ₹{body['total']:,.2f}. ETA {body['etaMinutes']} minutes. "
-        f"Deliver to {body['deliveryAddress']}. Confirm to continue."
+        f"Deliver to {body['deliveryAddress']}. Payment {body['paymentMethod']}. Confirm to continue."
     )
 
 
@@ -279,19 +280,49 @@ def answer(history: list, text: str) -> tuple[str, dict]:
     return "text", {"delta": text}
 
 
+def request_payment(state: dict, history: list, preview: dict) -> list[tuple[str, dict]]:
+    state.pop("approval", None)
+    state["paymentPending"] = preview["cartVersion"]
+    return [
+        (
+            "payment_required",
+            {"total": preview["total"], "deliveryAddress": preview["deliveryAddress"]},
+        ),
+        answer(history, "How would you like to pay? Choose cash on delivery, UPI or card."),
+    ]
+
+
 async def process(
     identity: auth.Principal, token: str, state: dict, history: list, message: str
 ) -> AsyncIterator[tuple[str, dict]]:
     approval = state.pop("approval", None)
+    pending_payment = state.pop("paymentPending", None)
+    method = re.fullmatch(
+        r"(?:pay (?:by|with) )?(cod|cash on delivery|upi|card)[.!]?", message.strip(), re.I
+    )
+    payment = method[1].upper() if method else None
+    if payment == "CASH ON DELIVERY":
+        payment = "COD"
     confirm = bool(CONFIRM.fullmatch(message.strip()))
     high = bool(HIGH_CONFIRM.fullmatch(message.strip()))
-    shopping = confirm or high or commerce_turn(message, state.get("mealContext", False))
+    shopping = (
+        bool(payment) or confirm or high or commerce_turn(message, state.get("mealContext", False))
+    )
     config = settings()
     if message.strip().casefold() == "clear unverified restriction":
         state.pop("unverifiedRestriction", None)
         yield answer(
             history, "I’ve withdrawn the unverified request. Your saved preferences still apply."
         )
+        return
+    if re.fullmatch(
+        r"(?:remove|clear|reset) (?:my |the )?(?:budget|spending limit|price limit)[.!]?",
+        message.strip(),
+        re.I,
+    ):
+        cart = await commerce.clear_budget(identity.id)
+        yield "cart", cart.model_dump()
+        yield answer(history, "I removed the spending limit for this order.")
         return
     if not shopping:
         if (
@@ -328,7 +359,35 @@ async def process(
         or not config.gemini_api_key.get_secret_value()
     )
     async with connect(token) as session:
+        if payment or (identity.scope == "browser" and message.strip().casefold() == "preview"):
+            if payment and pending_payment != cart.version:
+                yield answer(history, "Review your current cart before choosing a payment method.")
+                return
+            body, trace, blocked = await call(
+                session, "preview_order", {"paymentMethod": payment or "COD"}
+            )
+            yield "tool", trace
+            if blocked:
+                if body["code"] == "ADDRESS_REQUIRED":
+                    yield "address_required", {"message": body["error"]}
+                yield answer(history, body["error"])
+                return
+            if not payment:
+                for prompt in request_payment(state, history, body):
+                    yield prompt
+                return
+            state["approval"] = {
+                key: body[key] for key in ("confirmationId", "cartVersion", "expiresAt")
+            }
+            yield "preview", visible(body)
+            yield answer(history, preview_text(body))
+            history[-1]["preview"] = True
+            return
         if confirm or high:
+            if pending_payment is not None:
+                state["paymentPending"] = pending_payment
+                yield answer(history, "Select a payment method before confirming this order.")
+                return
             if (
                 not approval
                 or approval["cartVersion"] != cart.version
@@ -381,13 +440,18 @@ async def process(
             yield answer(history, "Which dish would you like to add?")
             return
         if offline:
-            async for event in local_reply(session, history, state, message, cart, profile):
+            async for event in local_checkout(
+                identity, session, history, state, message, cart, profile
+            ):
                 yield event
             return
+        state["browserCheckout"] = identity.scope == "browser"
         tools = (await session.list_tools()).tools
         available = {tool.name for tool in tools} - SERVER_APPROVAL
         if not permits_cart_tools(message):
             available -= ACTIONS
+            if not re.search(r"\b(?:order|delivery|status|track|usual|history)\b", message, re.I):
+                available &= {"search_restaurants", "get_menu", "view_cart"}
         if not re.search(
             r"\b(?:order|preview|checkout|buy|mangao|mangwana|review|get me|bring me|for two|for three|for four|for \d+)\b",
             message,
@@ -417,6 +481,7 @@ async def process(
             "lastReferencedDish": state.get("lastReferencedDish"),
         }
         assert config.gemini_api_key is not None
+        started = False
         async for event in model_reply(
             config.gemini_api_key.get_secret_value(),
             config.llm_model,
@@ -428,7 +493,34 @@ async def process(
             context=context,
             prior_items=cart.items,
         ):
+            if not started and event[0] == "error" and event[1].get("retryable"):
+                # Never replay a request after Gemini has emitted text or called a tool.
+                async for fallback in local_checkout(
+                    identity, session, history, state, message, cart, profile
+                ):
+                    yield fallback
+                return
+            started = True
             yield event
+
+
+async def local_checkout(
+    identity: auth.Principal,
+    session: ClientSession,
+    history: list,
+    state: dict,
+    message: str,
+    cart: Cart,
+    profile: Profile,
+) -> AsyncIterator[tuple[str, dict]]:
+    async for event in local_reply(session, history, state, message, cart, profile):
+        if identity.scope == "browser" and event[0] == "preview":
+            for prompt in request_payment(state, history, event[1]):
+                yield prompt
+            return
+        if event[0] == "tool" and event[1]["summary"].get("code") == "ADDRESS_REQUIRED":
+            yield "address_required", {"message": event[1]["summary"]["error"]}
+        yield event
 
 
 async def model_reply(
@@ -456,14 +548,21 @@ async def model_reply(
         for entry in [item for item in history if not item.get("preview")][-18:]
     ]
     usage = {"inputTokens": 0, "outputTokens": 0}
-    options = types.HttpOptions(timeout=30000, retry_options=types.HttpRetryOptions(attempts=1))
+    options = types.HttpOptions(
+        timeout=12000,
+        retry_options=types.HttpRetryOptions(attempts=1),
+    )
     config = types.GenerateContentConfig(
         system_instruction=system,
         tools=[types.Tool(function_declarations=definitions)] if definitions else None,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         max_output_tokens=2048,
         temperature=0.25 if definitions else 0.65,
-        thinking_config=types.ThinkingConfig(thinking_budget=256),
+        thinking_config=(
+            types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+            if model.startswith("gemini-3")
+            else types.ThinkingConfig(thinking_budget=256)
+        ),
     )
     try:
         async with genai.Client(api_key=api_key, http_options=options).aio as client:
@@ -486,14 +585,22 @@ async def model_reply(
             detail = "Gemini reached its rate or usage limit. Try again later or check your quota."
         elif exc.code in (401, 403) or "API_KEY_INVALID" in str(exc):
             detail = "Gemini rejected the API key. Check TWIGGY_GEMINI_API_KEY."
+        elif exc.code in (502, 503, 504):
+            detail = "Gemini is temporarily busy. Please try again in a moment."
         elif exc.code == 404:
             detail = "This Gemini model is unavailable. Check TWIGGY_LLM_MODEL."
         else:
             detail = "Gemini could not finish this request. Check your cart before retrying."
-        yield "error", {"message": detail}
+        yield "error", {"message": detail, "retryable": exc.code in (429, 500, 502, 503, 504)}
         return
     except (httpx.TransportError, TimeoutError):
-        yield "error", {"message": "Could not reach Gemini. Check your connection and try again."}
+        yield (
+            "error",
+            {
+                "message": "Could not reach Gemini. Check your connection and try again.",
+                "retryable": True,
+            },
+        )
         return
     yield "usage", usage
 
@@ -581,6 +688,10 @@ async def model_loop(
                 seen.add((name, canonical))
                 output, trace, blocked = await call(session, name, args)
                 yield "tool", trace
+                if blocked and output.get("code") == "ADDRESS_REQUIRED":
+                    yield "address_required", {"message": output["error"]}
+                    yield answer(history, output["error"])
+                    return
                 if not blocked and isinstance(output, dict):
                     if name in {"search_restaurants", "get_menu"}:
                         state["candidates"] = output["dishes"][:8]
@@ -594,6 +705,10 @@ async def model_loop(
                         yield "cart", output
                     if name == "preview_order":
                         previewed = True
+                        if state.get("browserCheckout"):
+                            for prompt in request_payment(state, history, output):
+                                yield prompt
+                            return
                         yield "preview", visible(output)
                         state["approval"] = {
                             key: output[key]

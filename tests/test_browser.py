@@ -47,15 +47,52 @@ async def test_signup_to_delivery_and_responsive_widths(base_url, test_db):
         await page.get_by_role("button", name="Add Mysore Masala Dosa", exact=True).first.click()
         await expect(page.locator("#cart")).to_be_visible()
         await page.get_by_role("button", name="Review order").click()
+        await page.get_by_label("Street address").fill("12 Test Road, Indiranagar")
+        await page.locator("#delivery-form [name=pin]").fill("400001")
+        await page.get_by_role("button", name="Save and continue").click()
+        await expect(page.locator("#checkout-error")).to_contain_text("Bengaluru")
+        await page.locator("#delivery-form [name=pin]").fill("560038")
+        await page.get_by_role("button", name="Save and continue").click()
+        await page.get_by_label("Cash on delivery").check()
+        await page.get_by_role("button", name="Continue", exact=True).click()
         await expect(page.get_by_role("heading", name="Review your order")).to_be_visible()
         await expect(page.locator("#checkout-content")).to_contain_text(
-            "Delivery to Central Bengaluru"
+            "Delivery to 12 Test Road, Indiranagar, Bengaluru 560038"
         )
         await page.get_by_role("button", name="Confirm order", exact=True).click()
-        await expect(page.get_by_role("heading", name="Delivery status")).to_be_visible()
+        await expect(page.get_by_role("heading", name="Order confirmed")).to_be_visible()
+        await expect(page.locator("#track-content")).to_contain_text("Cash on delivery")
         await expect(page.locator("#track-content .status")).to_have_text(
             "delivered", timeout=65000
         )
         await page.screenshot(path=evidence / "twiggy-delivered-375.png")
         assert not errors
+        await browser.close()
+
+
+@pytest.mark.parametrize("method", ["UPI", "CARD"])
+async def test_demo_payment(base_url, test_db, method):
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch()
+        page = await browser.new_page(viewport={"width": 390, "height": 850})
+        await signup(page, base_url)
+        await page.locator("#query").fill("Chaat Hub 1 Mysore Masala Dosa")
+        await page.get_by_role("button", name="Search", exact=True).click()
+        await page.get_by_role("button", name="Add Mysore Masala Dosa", exact=True).first.click()
+        await page.get_by_role("button", name="Review order").click()
+        await page.get_by_label("Street address").fill("12 Test Road")
+        await page.locator("#delivery-form [name=pin]").fill("560038")
+        await page.get_by_role("button", name="Save and continue").click()
+        await page.locator(f"input[value={method}]").check()
+        await page.get_by_role("button", name="Continue", exact=True).click()
+        await expect(page.locator("#demo-form")).to_be_visible()
+        await page.get_by_role("button", name="Use sample values").click()
+        await page.get_by_role("button", name="Review simulated payment").click()
+        await expect(page.locator("#checkout-content")).to_contain_text("Demo")
+        assert (
+            await page.evaluate("fetch('/api/orders').then(r => r.json()).then(o => o.length)") == 0
+        )
+        await page.get_by_role("button", name="Confirm order", exact=True).click()
+        await expect(page.locator("#tracking-title")).to_have_text("Order confirmed")
+        await expect(page.locator("#track-content")).to_contain_text("Demo")
         await browser.close()

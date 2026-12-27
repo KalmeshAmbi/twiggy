@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     eval_enabled: bool = False
     simulation_speed: float = Field(default=60, gt=0)
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.1-flash-lite"
     gemini_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("TWIGGY_GEMINI_API_KEY", "GEMINI_API_KEY")
     )

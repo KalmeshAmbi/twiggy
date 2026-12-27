@@ -15,3 +15,4 @@ evals/results/latest.*
 .python-lint-backup/
 .venv-lint-backup/
 .uv-cache-lint-backup/
+deploy/aws/twiggy-aws.tar.gz

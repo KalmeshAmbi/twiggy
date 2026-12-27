@@ -124,11 +124,11 @@ async def local_reply(
         if cuisine:
             filters["cuisine"] = "Desserts" if cuisine[1].startswith("dessert") else cuisine[1]
         dish = re.search(
-            r"\b(?:paneer|chicken|egg|prawn|masala|veg|fish)?\s*(?:biryani|dosa|fried rice|curry|noodles|idli|paneer|vada|upma|sambar|rice|pulao|thali|gulab jamun)\b",
+            r"\b(?:paneer|chicken|egg|prawn|masala|veg|fish)?\s*(?:biryani|dosas?|fried rice|curry|noodles|idli|paneer|vada|upma|sambar|rice|pulao|thali|gulab jamun)\b",
             text,
         )
         if dish:
-            filters["query"] = dish[0].strip()
+            filters["query"] = dish[0].strip().removesuffix("s")
         if re.search(r"\b(?:spicy|teekha|tikha|masaledar)\b", text):
             filters["minSpiceLevel"] = 3
         if re.search(r"\b(?:mild|less spicy|light)\b", text):
@@ -143,8 +143,12 @@ async def local_reply(
         ):
             yield answer(history, "What cuisine or dish are you in the mood for?")
             return
-        if profile.budget and not re.search(
-            r"\b(?:under|below|within|budget|at most|ke andar|se kam)\b", text
+        if "including closed" in text and not placing:
+            filters["openNow"] = False
+        if (
+            profile.budget
+            and not placing
+            and not re.search(r"\b(?:under|below|within|budget|at most|ke andar|se kam)\b", text)
         ):
             filters["maxPrice"] = float(profile.budget)
         found, trace, blocked = await call(session, "search_restaurants", filters)

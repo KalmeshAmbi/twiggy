@@ -10,8 +10,10 @@ from app.commerce.schemas import (
     Cart,
     CartItem,
     Challenge,
+    DeliveryAddress,
     DishResult,
     Item,
+    PaymentMethod,
     Placement,
     Preview,
     RestaurantResult,
@@ -269,6 +271,8 @@ async def cart_snapshot(
         etaMinutes=prep + transit if items else None,
         warnings=list(dict.fromkeys(warnings)),
         checkoutEligible=bool(items) and not warnings,
+        deliveryIssue=profile.delivery_issue() if user.email else None,
+        spendingLimit=rupees(active.budget_paise) if active.budget_paise is not None else None,
     )
     snapshot = {
         "items": [item.model_dump() for item in items],
@@ -278,7 +282,11 @@ async def cart_snapshot(
         "totalPaise": total,
         "etaMinutes": cart.etaMinutes,
         "prepMinutes": prep,
-        "deliveryAddress": profile.address or f"Central {profile.city}",
+        "deliveryAddress": (
+            f"{profile.address}, {profile.city} {profile.pin}"
+            if profile.pin and profile.address
+            else profile.address or f"Central {profile.city}"
+        ),
         "coordinates": list(profile.coordinates()),
         "city": profile.city,
         "policy": active.model_dump(),
@@ -356,7 +364,11 @@ async def edit_cart(
         )
         if not reducing:
             reject_cart(cart)
-        if amounts != user.cart:
+        if action == "clear" or (user.cart and not amounts):
+            user.constraints = {**user.constraints, "budget_paise": None, "max_eta": None}
+            cart.spendingLimit = None
+            cart.warnings = []
+        if amounts != user.cart or action == "clear":
             user.cart = amounts
             user.version += 1
         return cart.model_copy(update={"version": user.version})
@@ -365,8 +377,43 @@ async def edit_cart(
 async def update_profile(user_id: str, profile: Profile) -> Cart:
     async with Session.begin() as session:
         user = await owner(session, user_id, lock=True)
+        old = Profile.model_validate(user.profile)
+        if old.city != profile.city:
+            if profile.address == old.address:
+                profile.address = ""
+                profile.pin = ""
+            if (profile.lat, profile.lng) == (old.lat, old.lng):
+                profile.lat = profile.lng = None
+        if profile.address and profile.pin and (issue := profile.delivery_issue()):
+            raise DomainError("ADDRESS_INVALID", issue, 422)
         user.profile = profile.model_dump(mode="json")
         user.version += 1
+        cart, _ = await cart_snapshot(session, user, user.cart)
+        return cart
+
+
+async def save_delivery(user_id: str, delivery: DeliveryAddress) -> Cart:
+    async with Session.begin() as session:
+        user = await owner(session, user_id, lock=True)
+        profile = Profile.model_validate(user.profile)
+        if delivery.city != profile.city:
+            raise DomainError("CITY", "Your city changed. Check your delivery address again.", 409)
+        profile.address = delivery.address.strip()
+        profile.pin = delivery.pin
+        if issue := profile.delivery_issue():
+            raise DomainError("ADDRESS_INVALID", issue, 422)
+        user.profile = profile.model_dump(mode="json")
+        user.version += 1
+        cart, _ = await cart_snapshot(session, user, user.cart)
+        return cart
+
+
+async def clear_budget(user_id: str) -> Cart:
+    async with Session.begin() as session:
+        user = await owner(session, user_id, lock=True)
+        if user.constraints.get("budget_paise") is not None:
+            user.constraints = {**user.constraints, "budget_paise": None}
+            user.version += 1
         cart, _ = await cart_snapshot(session, user, user.cart)
         return cart
 
@@ -376,6 +423,8 @@ async def tighten(user_id: str, extra: Constraints) -> tuple[Constraints, Cart]:
         user = await owner(session, user_id, lock=True)
         previous = Constraints.model_validate(user.constraints)
         active = previous.merge(extra)
+        if extra.budget_paise is not None:
+            active.budget_paise = extra.budget_paise
         if active != previous:
             user.constraints = active.model_dump()
             user.version += 1
@@ -383,13 +432,16 @@ async def tighten(user_id: str, extra: Constraints) -> tuple[Constraints, Cart]:
         return active, cart
 
 
-async def preview(user_id: str) -> Preview:
+async def preview(user_id: str, payment: PaymentMethod = "COD") -> Preview:
     async with Session.begin() as session:
         user = await owner(session, user_id, lock=True)
         cart, snapshot = await cart_snapshot(session, user, user.cart)
         reject_cart(cart)
         if not cart.items or cart.etaMinutes is None:
             raise DomainError("EMPTY_CART", "Add a dish before checkout.", 409)
+        if cart.deliveryIssue:
+            raise DomainError("ADDRESS_REQUIRED", cart.deliveryIssue, 409)
+        snapshot["paymentMethod"] = payment
         confirmation_id = token_urlsafe(32)
         expires = now() + timedelta(minutes=5)
         session.add(
@@ -411,6 +463,7 @@ async def preview(user_id: str) -> Preview:
             total=cart.total,
             etaMinutes=cart.etaMinutes,
             deliveryAddress=snapshot["deliveryAddress"],
+            paymentMethod=payment,
             requiresAdditionalConfirmation=snapshot["totalPaise"] > HIGH_VALUE,
         )
 
@@ -435,6 +488,9 @@ async def place(
             )
         cart, snapshot = await cart_snapshot(session, user, user.cart)
         reject_cart(cart)
+        if cart.deliveryIssue:
+            raise DomainError("ADDRESS_REQUIRED", cart.deliveryIssue, 409)
+        snapshot["paymentMethod"] = confirmation.snapshot.get("paymentMethod", "COD")
         if not cart.items or snapshot != confirmation.snapshot:
             raise DomainError("CONFIRMATION_STALE", "The order changed. Preview it again.", 409)
         if snapshot["totalPaise"] > HIGH_VALUE:
@@ -512,6 +568,7 @@ async def track(user_id: str, order_id: str) -> Tracking:
             cancellationEligible=order.status in CANCELLABLE,
             items=order.snapshot["items"],
             deliveryAddress=order.snapshot["deliveryAddress"],
+            paymentMethod=order.snapshot.get("paymentMethod", "COD"),
         )
 
 

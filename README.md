@@ -23,7 +23,7 @@ flowchart LR
 
 ## Setup
 
-Use Python 3.12 and uv. Copy .env.example to .env. Set TWIGGY_GEMINI_API_KEY in the local file and restart the server when changing it. The default model is gemini-2.5-flash. Without a key Genie uses a limited local menu assistant for ordering and tracking. For API costs, configure TWIGGY_INPUT_PRICE and TWIGGY_OUTPUT_PRICE in USD per million tokens and TWIGGY_PRICE_SOURCE. Keep the file private.
+Use Python 3.12 and uv. Copy .env.example to .env. Set TWIGGY_GEMINI_API_KEY in the local file and restart the server when changing it. The default model is gemini-3.1-flash-lite. Without a key Genie uses a limited local menu assistant for ordering and tracking. For API costs, configure TWIGGY_INPUT_PRICE and TWIGGY_OUTPUT_PRICE in USD per million tokens and TWIGGY_PRICE_SOURCE. Keep the file private.
 
 ```sh
 uv sync --locked --all-groups
@@ -38,6 +38,14 @@ Run the simulator in a second terminal with `uv run python -m app.worker`. Alter
 
 Open [Twiggy](http://127.0.0.1:8000/), [API docs](http://127.0.0.1:8000/docs), [health](http://127.0.0.1:8000/health) or [readiness](http://127.0.0.1:8000/ready). For an alternate port, set TWIGGY_BASE_URL, TWIGGY_MCP_URL and TWIGGY_ALLOWED_ORIGINS consistently.
 
+## Delivery and payment
+
+For signed-in customers, checkout checks the saved address before taking payment. Enter a street address and a six-digit PIN when prompted. The simulator uses approximate city prefixes (Bengaluru 560, Mumbai 400, Delhi 110, Hyderabad 500, Chennai 600 and Pune 411) and checks supplied coordinates within 30 km of the city centre. It does not verify individual streets. Switching cities clears the previous address. Evaluation accounts retain the simulated city-centre fallback for the official contract.
+
+Choose cash on delivery, demo UPI or demo card. The online forms accept only the displayed sample values and run in the browser. Only the method is sent to the server. Review the address, total and method, then confirm. Orders above ₹2,000 require a second approval. The confirmation screen includes the delivery timeline.
+
+The suggested profile budget is optional. A spending limit from chat can be changed with a new amount or removed using Remove limit in the cart. Clearing the cart or completing an order releases the limit. The API accepts DELETE /api/cart/budget and PUT /api/profile/address with city, address and pin.
+
 ## MCP
 
 In an evaluation deployment set TWIGGY_EVAL_ENABLED=true. Each request creates an isolated account and returns a two-hour token.
@@ -50,7 +58,7 @@ In MCP Inspector, select Streamable HTTP, enter `http://127.0.0.1:8000/mcp`, and
 
 1. Search with search_restaurants or get_menu and select a compatible dish.
 2. Call add_to_cart and view_cart. Check the payable total and warnings.
-3. Call preview_order. Show the complete result including items, quantities, prices, fees, address and ETA. Wait for explicit approval.
+3. Call preview_order with paymentMethod set to COD, UPI or CARD. Existing MCP clients default to COD. Show the complete result including items, quantities, prices, fees, address, method and ETA. Wait for explicit approval.
 4. Pass confirmationId to place_order. An amount over ₹2,000 returns a warning and a challengeId. Display the warning and obtain a second affirmative action before confirm_high_value_order. The server verifies the challenge and checkout state. External clients must collect the user's consent.
 5. Use track_order or cancel_order. Cancellation is available through ACCEPTED.
 
@@ -86,7 +94,7 @@ The evaluator issues fresh tokens, streams replies and traces, inspects the fina
 
 On 27 December 2026 the local menu assistant completed all 40 official requests through HTTP, MCP and seeded PostgreSQL. The automated scorer recorded 39 successes (97.5%), zero detected constraint violations and 1.375 tool calls per case. Mean latency was 259 ms, median 204.5 ms and p95 651 ms. This run used zero model tokens and cost $0 in provider fees. The one failed request asked for chicken biryani in Pune. The catalogue contains no chicken biryani in Pune, so the assistant asked for an alternative instead of placing an order.
 
-Live Gemini runs remain pending. Set TWIGGY_GEMINI_API_KEY on the server and evaluator. The configured model is gemini-2.5-flash. The SDK test uses a simulated response to verify the protocol, and the local evaluation uses the rule-based assistant. Neither result measures live model performance.
+Live Gemini runs remain pending. Set TWIGGY_GEMINI_API_KEY on the server and evaluator. The configured model is gemini-3.1-flash-lite. The SDK test uses a simulated response to verify the protocol, and the local evaluation uses the rule-based assistant. Neither result measures live model performance.
 
 The Python MCP smoke client discovered 17 tools and placed and tracked a simulated order on localhost. The responsive browser checks save screenshots in evidence/.
 

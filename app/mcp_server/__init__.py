@@ -18,6 +18,7 @@ from app.commerce.schemas import (
     Cart,
     CheckoutResult,
     Item,
+    PaymentMethod,
     Placement,
     Preview,
     Search,
@@ -180,9 +181,9 @@ async def view_cart() -> Cart:
 
 
 @mcp.tool()
-async def preview_order() -> Preview:
+async def preview_order(paymentMethod: PaymentMethod = "COD") -> Preview:
     """Validate and preview the complete order. Render it before requesting approval."""
-    return await commerce.preview(current_user.get())
+    return await commerce.preview(current_user.get(), paymentMethod)
 
 
 @mcp.tool()

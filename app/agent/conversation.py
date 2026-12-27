@@ -72,11 +72,13 @@ def permits_cart_tools(message: str) -> bool:
 def offline_answer(message: str) -> str:
     text = message.casefold().strip()
     if GREETING.fullmatch(text):
-        return "Hi, I’m Genie. I can help with meals, recipes, and everyday questions once AI chat is connected. For now, use Browse food to explore the menu."
+        return "Hi, I’m Genie. What would you like to eat today?"
     if re.search(r"\b(?:how|help)\b.*\b(?:order|checkout|bag|cart)\b", text):
-        return "Open Browse food and add a dish. Open your bag, select Review order, then confirm after checking the total and delivery address. Orders are simulated."
+        return "Choose a dish in Explore and add it to your cart. Select Review order, check your address, choose a payment method and confirm the simulated order."
     if re.search(r"\b(?:how|help)\b.*\b(?:track|delivery)\b", text):
         return "Open Orders and select Track order to see the simulated delivery timeline."
     if re.search(r"\b(?:how|where)\b.*\b(?:allerg\w*|diet|address)\b", text):
         return "Open Profile to update your diet, allergens, or delivery address. Save your changes before reviewing your bag."
-    return "AI chat is offline until the app’s Gemini key is configured. You can still browse the menu, update your profile, and track simulated orders."
+    return (
+        "I can help you find a dish, review your cart or track an order. What would you like to do?"
+    )

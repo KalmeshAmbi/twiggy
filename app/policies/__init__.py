@@ -17,6 +17,15 @@ CITIES = {
     "Chennai": (13.0827, 80.2707),
     "Pune": (18.5204, 73.8567),
 }
+# Approximate delivery areas for the simulator.
+PIN_PREFIXES = {
+    "Bengaluru": ("560",),
+    "Mumbai": ("400",),
+    "Delhi": ("110",),
+    "Hyderabad": ("500",),
+    "Chennai": ("600",),
+    "Pune": ("411",),
+}
 CITY_ALIASES = {city.lower(): city for city in CITIES} | {
     "bangalore": "Bengaluru",
     "bombay": "Mumbai",
@@ -80,8 +89,14 @@ class Profile(BaseModel):
     city: str = "Bengaluru"
     budget: Decimal | None = Field(None, gt=0, max_digits=8, decimal_places=2)
     address: str = Field("", max_length=240)
+    pin: str = Field("", pattern=r"^(?:[1-9][0-9]{5})?$")
     lat: float | None = Field(None, ge=-90, le=90)
     lng: float | None = Field(None, ge=-180, le=180)
+
+    @field_validator("address", "pin")
+    @classmethod
+    def trim_delivery_fields(cls, value: str) -> str:
+        return value.strip()
 
     @field_validator("city")
     @classmethod
@@ -101,6 +116,18 @@ class Profile(BaseModel):
         if (self.lat is None) != (self.lng is None):
             raise ValueError("Supply both latitude and longitude.")
         return self
+
+    def delivery_issue(self) -> str | None:
+        if len(self.address) < 5 or not self.pin:
+            return f"Enter your street address and six-digit PIN for {self.city}."
+        if not self.pin.startswith(PIN_PREFIXES[self.city]):
+            return f"Enter a PIN in {self.city}'s delivery area."
+        for name, city in CITY_ALIASES.items():
+            if city != self.city and re.search(rf"\b{re.escape(name)}\b", self.address, re.I):
+                return f"Your address mentions another city. Enter an address in {self.city}."
+        if distance_km(*self.coordinates(), CITIES[self.city]) > 30:
+            return f"Your coordinates are outside the {self.city} delivery area. Update them in Profile."
+        return None
 
     def coordinates(self) -> tuple[float, float]:
         if self.lat is not None and self.lng is not None:
@@ -150,9 +177,13 @@ def is_open(flag: bool, hours: str, at: datetime) -> bool:
     return flag and (start <= local < end if start < end else local >= start or local < end)
 
 
-def travel_minutes(lat: float, lng: float, destination: tuple[float, float]) -> int:
+def distance_km(lat: float, lng: float, destination: tuple[float, float]) -> float:
     lat_a, lat_b = map(math.radians, (lat, destination[0]))
     delta_lng = math.radians(destination[1] - lng)
     a = math.sin((lat_b - lat_a) / 2) ** 2
     a += math.cos(lat_a) * math.cos(lat_b) * math.sin(delta_lng / 2) ** 2
-    return math.ceil(2 * 6371 * math.asin(math.sqrt(min(1, a))) * 60 / 24)
+    return 2 * 6371 * math.asin(math.sqrt(min(1, a)))
+
+
+def travel_minutes(lat: float, lng: float, destination: tuple[float, float]) -> int:
+    return math.ceil(distance_km(lat, lng, destination) * 60 / 24)

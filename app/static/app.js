@@ -18,6 +18,9 @@ let browseRestaurant = null;
 let page = 1;
 let currentCart = null;
 let checkout = null;
+let checkoutSource = "cart";
+let deliveryProfile = null;
+const paymentNames = { COD: "Cash on delivery", CARD: "Demo card", UPI: "Demo UPI" };
 let tracking = null;
 let orderEvents = null;
 let sending = false;
@@ -187,6 +190,14 @@ function showCart(cart) {
   $("total").textContent = rupees(cart.total);
   $("bag-count").textContent = cart.items.reduce((total, item) => total + item.quantity, 0);
   $("preview-cart").disabled = !cart.checkoutEligible;
+  $("cart-limit").hidden = cart.spendingLimit == null;
+  $("cart-limit").replaceChildren();
+  if (cart.spendingLimit != null) {
+    $("cart-limit").append(
+      element("span", "Spending limit " + rupees(cart.spendingLimit)),
+      action("Remove limit", () => changeCart("/cart/budget", "DELETE"))
+    );
+  }
   const items = $("cart-items");
   items.replaceChildren(...cart.items.map(cartLine));
   if (!cart.items.length) items.append(element("p", "Your cart is empty.", "muted"));
@@ -350,19 +361,126 @@ function previewCard(data) {
     element("p", "Subtotal " + rupees(data.subtotal) + " · Fees " + rupees(data.fees)),
     element("p", "Payable total " + rupees(data.total) + " · " + data.etaMinutes + " min"),
     element("p", "Delivery to " + data.deliveryAddress),
+    element("p", "Payment · " + paymentNames[data.paymentMethod]),
     element("p", "Approval expires at " + expiry + ". This order is simulated.", "muted"));
   if (data.requiresAdditionalConfirmation) node.append(element("p", "This order requires a second approval."));
   return node;
 }
 
-$("preview-cart").addEventListener("click", () => guarded(async () => {
-  checkout = await api("/orders/preview", "POST");
-  $("checkout-title").textContent = "Review your order";
-  $("place").textContent = "Confirm order";
-  $("checkout-content").replaceChildren(previewCard(checkout));
+function checkoutStep(title, step) {
+  $("checkout-title").textContent = title;
+  for (const id of ["delivery-form", "payment-form", "demo-form", "place"]) {
+    $(id).hidden = id !== step;
+  }
+  $("change-payment").hidden = step !== "demo-form" && step !== "place";
   showMessage($("checkout-error"), "");
-  $("checkout").showModal();
-}));
+  if (!$("checkout").open) $("checkout").showModal();
+}
+
+function choosePayment() {
+  const address = deliveryProfile.address + ", " + deliveryProfile.city + " " + deliveryProfile.pin;
+  $("checkout-content").replaceChildren(
+    element("p", "Deliver to " + address),
+    element("strong", "Total " + rupees(currentCart.total)),
+    action("Edit address", showAddress, "address-edit")
+  );
+  checkoutStep("Choose payment", "payment-form");
+}
+
+function showAddress() {
+  const form = $("delivery-form");
+  form.elements.address.value = deliveryProfile.address;
+  form.elements.pin.value = deliveryProfile.pin;
+  $("delivery-hint").textContent = currentCart.deliveryIssue || "Enter an address within the selected city.";
+  $("checkout-content").replaceChildren();
+  checkoutStep("Delivery address · " + deliveryProfile.city, "delivery-form");
+  form.elements.address.focus();
+}
+
+async function startCheckout(source) {
+  checkoutSource = source;
+  checkout = null;
+  $("payment-form").reset();
+  await loadProfile();
+  showCart(await api("/cart"));
+  if (currentCart.deliveryIssue) showAddress();
+  else if (currentCart.checkoutEligible) choosePayment();
+  else throw new Error(currentCart.warnings.join(" ") || "Add a dish to your cart first.");
+}
+
+$("preview-cart").addEventListener("click", () => guarded(() => startCheckout("cart")));
+$("delivery-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    showCart(await api("/profile/address", "PUT", {
+      city: deliveryProfile.city, address: form.elements.address.value.trim(),
+      pin: form.elements.pin.value.trim(),
+    }));
+    await loadProfile();
+    if (!currentCart.checkoutEligible) throw new Error(currentCart.warnings.join(" "));
+    if (checkoutSource === "chat") {
+      $("checkout").close();
+      await send("preview");
+    } else choosePayment();
+  } catch (error) {
+    showMessage($("checkout-error"), error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("change-payment").addEventListener("click", () => {
+  checkout = null;
+  $("demo-form").reset();
+  choosePayment();
+});
+
+async function reviewPayment(method) {
+  if (checkoutSource === "chat") {
+    $("checkout").close();
+    await send("pay by " + method);
+    return;
+  }
+  checkout = await api("/orders/preview", "POST", {paymentMethod: method});
+  $("checkout-content").replaceChildren(previewCard(checkout));
+  $("place").textContent = "Confirm order";
+  checkoutStep("Review your order", "place");
+}
+
+$("payment-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const method = event.currentTarget.elements.method.value;
+  if (method === "COD") {
+    try { await reviewPayment(method); }
+    catch (error) { showMessage($("checkout-error"), error.message); }
+    return;
+  }
+  $("demo-form").reset();
+  for (const type of ["upi", "card"]) {
+    const section = $("demo-" + type);
+    section.hidden = type !== method.toLowerCase();
+    for (const field of section.querySelectorAll("input")) field.disabled = section.hidden;
+  }
+  checkoutStep(paymentNames[method] + " · " + rupees(currentCart.total), "demo-form");
+});
+
+$("fill-demo").addEventListener("click", () => {
+  for (const field of $("demo-form").querySelectorAll("input:enabled")) {
+    field.value = field.placeholder;
+  }
+});
+$("demo-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const method = $("payment-form").elements.method.value;
+  if (!form.reportValidity()) return;
+  form.reset();
+  try { await reviewPayment(method); }
+  catch (error) { showMessage($("checkout-error"), error.message); }
+});
 
 $("place").addEventListener("click", async () => {
   if (!checkout || $("place").disabled) return;
@@ -375,6 +493,7 @@ $("place").addEventListener("click", async () => {
     if (result.code === "ADDITIONAL_CONFIRMATION") {
       checkout.challengeId = result.challengeId;
       $("checkout-title").textContent = "Confirm high-value order";
+      $("change-payment").hidden = true;
       $("checkout-content").replaceChildren(element("p", result.warning));
       $("place").textContent = "Confirm " + rupees(result.total) + " order";
       return;
@@ -384,14 +503,18 @@ $("place").addEventListener("click", async () => {
     drawers(null);
     showCart(await api("/cart"));
     await openView("orders");
-    await trackOrder(result.orderId);
+    await trackOrder(result.orderId, true);
   } catch (error) {
     showMessage($("checkout-error"), error.message);
   } finally {
     $("place").disabled = false;
   }
 });
-$("checkout").addEventListener("close", () => { checkout = null; });
+$("checkout").addEventListener("close", () => {
+  if ($("checkout").open) return;
+  checkout = null;
+  $("demo-form").reset();
+});
 
 async function listOrders() {
   const list = $("order-list");
@@ -407,7 +530,10 @@ async function listOrders() {
   }
 }
 
-async function trackOrder(id) {
+async function trackOrder(id, confirmed = false) {
+  if (confirmed || tracking !== id) {
+    $("tracking-title").textContent = confirmed ? "Order confirmed" : "Delivery status";
+  }
   tracking = id;
   const data = await api("/orders/" + id);
   if (tracking !== id) return;
@@ -417,7 +543,8 @@ async function trackOrder(id) {
   }
   $("track-content").replaceChildren(element("p", statusName(data.status), "status"),
     element("p", "Order " + id.slice(0, 8) + " · " + rupees(data.total)),
-    element("p", "Delivery to " + data.deliveryAddress), timeline);
+    element("p", "Delivery to " + data.deliveryAddress),
+    element("p", "Payment · " + paymentNames[data.paymentMethod]), timeline);
   if (data.cancellationEligible) $("track-content").append(action("Cancel order", async () => {
     if (!window.confirm("Cancel this simulated order?")) return;
     await api("/orders/" + id + "/cancel", "POST");
@@ -429,12 +556,17 @@ $("track-dialog").addEventListener("close", () => { tracking = null; });
 
 async function loadProfile() {
   const profile = await api("/profile");
+  deliveryProfile = profile;
   $("city-label").textContent = profile.city;
   for (const [key, value] of Object.entries(profile)) {
     $("profile-form").elements[key].value = Array.isArray(value) ? value.join(", ") : value ?? "";
   }
 }
 
+$("profile-form").elements.city.addEventListener("change", () => {
+  const fields = $("profile-form").elements;
+  for (const name of ["address", "pin", "lat", "lng"]) fields[name].value = "";
+});
 $("profile-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const body = Object.fromEntries(new FormData(event.currentTarget));
@@ -494,13 +626,6 @@ $("new-chat").addEventListener("click", () => guarded(async () => {
   $("message").focus();
 }));
 
-function showTool(data) {
-  const trace = element("details", undefined, "trace");
-  trace.append(element("summary", data.name.replaceAll("_", " ") + " · " + data.durationMs + " ms" + (data.blocked ? " · blocked" : "")),
-    element("pre", JSON.stringify({ arguments: data.arguments, result: data.summary }, null, 2)));
-  $("messages").append(trace);
-}
-
 function showCheckoutEvent(type, data) {
   const warning = type === "warning";
   const node = warning ? element("div", data.warning, "checkout-box") : previewCard(data);
@@ -544,16 +669,19 @@ async function streamTurn(message, turnId) {
       }
       reply = null;
       if (type === "error") bubble(data.message, "assistant");
-      if (type === "local") $("messages").append(element("small", data.message, "muted"));
       if (type === "cart") showCart(data);
-      if (type === "tool") showTool(data);
       if (type === "dishes") {
         const grid = element("div", undefined, "grid");
         grid.append(...data.dishes.map(dishCard));
         if (data.dishes.length) $("messages").append(grid);
       }
+      if (type === "payment_required" || type === "address_required") {
+        const label = type === "address_required" ? "Add delivery address" : "Choose payment method";
+        $("messages").append(action(label, () => startCheckout("chat"), "primary"));
+        $("messages").scrollTop = $("messages").scrollHeight;
+      }
       if (type === "preview" || type === "warning") showCheckoutEvent(type, data);
-      if (type === "order") $("messages").append(action("Track order", () => trackOrder(data.orderId)));
+      if (type === "order") $("messages").append(action("View order confirmation", () => trackOrder(data.orderId, true)));
       if (type === "done") done = true;
     }
     if (chunk.done) break;

@@ -139,7 +139,7 @@ async def test_gemini_tool_roundtrip(monkeypatch):
         event
         async for event in agent.model_reply(
             "test-key",
-            "gemini-2.5-flash",
+            "gemini-3.1-flash-lite",
             [{"role": "user", "content": "Show my cart"}],
             {},
             "Show my cart",

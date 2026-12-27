@@ -13,9 +13,11 @@ from app import auth, commerce
 from app.commerce.schemas import (
     Cart,
     Challenge,
+    DeliveryAddress,
     Input,
     Item,
     Items,
+    Payment,
     Placement,
     Preview,
     Search,
@@ -131,6 +133,16 @@ async def edit_profile(body: Profile, identity: Identity) -> Cart:
     return await commerce.update_profile(identity.id, body)
 
 
+@router.put("/profile/address")
+async def save_address(body: DeliveryAddress, identity: Identity) -> Cart:
+    return await commerce.save_delivery(identity.id, body)
+
+
+@router.delete("/cart/budget")
+async def clear_budget(identity: Identity) -> Cart:
+    return await commerce.clear_budget(identity.id)
+
+
 @router.delete("/profile/memory")
 async def clear_memory(identity: Identity) -> dict:
     async with Session.begin() as session:
@@ -228,8 +240,10 @@ async def replace(body: Items, identity: Identity) -> Cart:
 
 
 @router.post("/orders/preview")
-async def preview(identity: Identity) -> Preview:
-    return await commerce.preview(identity.id)
+async def preview(identity: Identity, body: Payment | None = None) -> Preview:
+    if body is None and identity.scope == "browser":
+        raise DomainError("PAYMENT_REQUIRED", "Choose a payment method to review your order.")
+    return await commerce.preview(identity.id, body.paymentMethod if body else "COD")
 
 
 @router.post("/orders")

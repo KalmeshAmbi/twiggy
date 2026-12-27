@@ -82,6 +82,19 @@ class CartItem(DishResult):
     lineTotal: float
 
 
+PaymentMethod = Literal["COD", "UPI", "CARD"]
+
+
+class Payment(Input):
+    paymentMethod: PaymentMethod
+
+
+class DeliveryAddress(Input):
+    city: str
+    address: str = Field(min_length=5, max_length=240)
+    pin: str = Field(pattern=r"^[1-9][0-9]{5}$")
+
+
 class Cart(BaseModel):
     version: int
     items: list[CartItem]
@@ -91,6 +104,8 @@ class Cart(BaseModel):
     etaMinutes: int | None
     warnings: list[str]
     checkoutEligible: bool
+    deliveryIssue: str | None = None
+    spendingLimit: float | None = None
 
 
 class Preview(BaseModel):
@@ -103,6 +118,7 @@ class Preview(BaseModel):
     total: float
     etaMinutes: int
     deliveryAddress: str
+    paymentMethod: PaymentMethod = "COD"
     requiresAdditionalConfirmation: bool
 
 
@@ -136,3 +152,4 @@ class Tracking(Placement):
     cancellationEligible: bool
     items: list[CartItem]
     deliveryAddress: str
+    paymentMethod: PaymentMethod = "COD"

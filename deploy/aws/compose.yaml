@@ -1,0 +1,34 @@
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  web:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      TWIGGY_BASE_URL: https://${TWIGGY_DOMAIN:?Set TWIGGY_DOMAIN in .env}
+      TWIGGY_ALLOWED_ORIGINS: '["https://${TWIGGY_DOMAIN}"]'
+      TWIGGY_SECURE_COOKIES: "true"
+      TWIGGY_GEMINI_API_KEY: ${TWIGGY_GEMINI_API_KEY:?Set TWIGGY_GEMINI_API_KEY in .env}
+  worker:
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      TWIGGY_DOMAIN: ${TWIGGY_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy_config:/config
+volumes:
+  tls:
+  caddy_config:

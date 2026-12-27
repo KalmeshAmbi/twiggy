@@ -35,7 +35,7 @@
           <h1>What are you craving today?</h1>
           <form id="quick-ask">
             <label class="sr" for="quick-message">Ask Genie</label>
-            <input id="quick-message" placeholder="Try “Spicy veg food under ₹300”" maxlength="2500" required>
+            <input id="quick-message" placeholder="Try “Find a spicy vegetarian meal”" maxlength="2500" required>
             <button type="submit" class="primary">Ask Genie <span aria-hidden="true">↗</span></button>
           </form>
         </div>
@@ -68,7 +68,7 @@
       <div class="chat-body">
         <h1>✦ Genie</h1>
         <div class="prompts" aria-label="Suggested requests">
-          <button type="button" data-prompt="Order something spicy under ₹300, vegetarian and no peanuts">Spicy under ₹300</button>
+          <button type="button" data-prompt="Order something spicy, vegetarian and no peanuts">Spicy vegetarian</button>
           <button type="button" data-prompt="Show me Jain dishes that arrive within 30 minutes">Quick Jain meals</button>
           <button type="button" data-prompt="Where is my food?">Track my order</button>
         </div>
@@ -92,7 +92,8 @@
     <section id="profile" class="view" hidden>
       <h1>Your profile</h1>
       <form id="profile-form" class="stack settings">
-        <label>Delivery address<input name="address" maxlength="240"></label>
+        <label>Delivery address<input name="address" maxlength="240" placeholder="Flat, building, street and area"></label>
+        <label>PIN code<input name="pin" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" placeholder="Six-digit PIN"></label>
         <label>City<select name="city">{% for city in cities %}<option>{{ city }}</option>{% endfor %}</select></label>
         <div class="fields">
           <label>Latitude <input name="lat" type="number" min="-90" max="90" step="any"></label>
@@ -100,7 +101,7 @@
         </div>
         <label>Diet<select name="diet"><option value="nonveg">All dishes</option><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option></select></label>
         <label>Allergens (comma-separated)<input name="allergens" placeholder="peanuts, dairy"></label>
-        <label>Default budget in ₹<input name="budget" type="number" min=".01" max="999999" step=".01"></label>
+        <label>Suggested budget in ₹<input name="budget" type="number" min=".01" max="999999" step=".01"></label>
         <button class="primary" type="submit">Save profile</button>
       </form>
       <section class="settings stack">
@@ -119,6 +120,7 @@
     <p class="muted">Simulated delivery</p>
     <div id="cart-items" aria-live="polite"><p class="muted">Your cart is empty.</p></div>
     <div class="cart-footer">
+      <div id="cart-limit" hidden></div>
       <div class="subtotal"><span>Payable total</span><strong id="total">₹0</strong></div>
       <button class="primary full" type="button" id="preview-cart" disabled>Review order</button>
     </div>
@@ -142,12 +144,43 @@
   <form method="dialog" class="close-form"><button class="icon" aria-label="Close order review">×</button></form>
   <h2 id="checkout-title">Review your order</h2>
   <div id="checkout-content"></div>
+  <form id="delivery-form" class="stack" hidden>
+    <p id="delivery-hint"></p>
+    <label>Street address<input name="address" placeholder="Flat, building, street and area" required minlength="5" maxlength="240" autocomplete="street-address"></label>
+    <label>PIN code<input name="pin" required pattern="[1-9][0-9]{5}" maxlength="6" inputmode="numeric" autocomplete="postal-code"></label>
+    <button class="primary" type="submit">Save and continue</button>
+  </form>
+  <form id="payment-form" class="stack" hidden>
+    <fieldset class="payment-options">
+      <legend>Payment method</legend>
+      <label><input type="radio" name="method" value="COD" required> Cash on delivery</label>
+      <label><input type="radio" name="method" value="UPI"> UPI · Demo</label>
+      <label><input type="radio" name="method" value="CARD"> Card · Demo</label>
+    </fieldset>
+    <button class="primary" type="submit">Continue</button>
+  </form>
+  <form id="demo-form" class="stack" autocomplete="off" hidden>
+    <p>Simulation only. Use the sample values below. No money will move.</p>
+    <div id="demo-upi" class="stack" hidden>
+      <label>Demo UPI ID<input id="demo-id" required pattern="demo@twiggy" placeholder="demo@twiggy" maxlength="11"></label>
+    </div>
+    <div id="demo-card" class="stack" hidden>
+      <label>Demo card number<input id="demo-number" inputmode="numeric" required pattern="0000 0000 0000 0000" placeholder="0000 0000 0000 0000" maxlength="19"></label>
+      <div class="fields">
+        <label>Demo expiry<input id="demo-expiry" required pattern="12/30" placeholder="12/30" maxlength="5"></label>
+        <label>Demo CVV<input id="demo-cvv" inputmode="numeric" required pattern="000" placeholder="000" maxlength="3"></label>
+      </div>
+    </div>
+    <button type="button" id="fill-demo">Use sample values</button>
+    <button type="submit" class="primary">Review simulated payment</button>
+  </form>
+  <button type="button" id="change-payment" hidden>Change payment method</button>
   <p id="checkout-error" role="alert" hidden></p>
   <button class="primary full" type="button" id="place">Confirm order</button>
 </dialog>
 <dialog id="track-dialog">
   <form method="dialog" class="close-form"><button class="icon" aria-label="Close tracking">×</button></form>
-  <h2>Delivery status</h2>
+  <h2 id="tracking-title">Delivery status</h2>
   <div id="track-content" aria-live="polite"></div>
 </dialog>
 </body>

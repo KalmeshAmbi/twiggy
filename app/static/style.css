@@ -69,9 +69,6 @@ dialog {width:min(480px,calc(100% - 28px)); border:1px solid var(--line); border
 dialog::backdrop,.scrim {background:#3520158c}
 .close-form {float:right}
 #account-error,#checkout-error,#notice {padding:.6rem .8rem; border-radius:8px; background:#ffeadb; color:#72200c}
-.trace {font-size:.82rem; color:#65574c; background:#fff8f0; padding:.5rem .75rem; border-radius:9px}
-.trace summary {cursor:pointer}
-.trace pre {white-space:pre-wrap; overflow-wrap:anywhere}
 .checkout-box ul {padding-left:1.25rem}
 .checkout-box button {margin-top:10px}
 #next-page,#back-browse {margin:12px 0}
@@ -222,3 +219,18 @@ body:has(.cart.open) #notice {bottom:auto;top:90px;z-index:10}
   .settings {min-width:0}
   .fields {grid-template-columns:1fr}
 }
+
+.payment-options {border:none;padding:0;margin:0;display:grid;gap:10px}
+.payment-options legend {font-weight:650;margin:0 0 10px}
+.payment-options label {display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer}
+.payment-options label:has(:checked) {border-color:var(--accent);background:#fff1e8}
+.payment-options input {accent-color:var(--accent);width:18px;height:18px}
+#checkout-content {overflow-wrap:anywhere}
+#checkout-content .checkout-box {margin-bottom:14px}
+#change-payment {margin-bottom:12px;width:100%}
+#cart-limit {display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px;font-size:.88rem}
+#cart-limit button {color:var(--accent-dark);font-size:.82rem}
+#demo-form input:invalid:not(:placeholder-shown) {border-color:var(--accent)}
+
+.address-edit {display:block;margin:10px 0 18px;color:var(--accent-dark)}
+#checkout-content strong {display:block;margin-bottom:10px}
