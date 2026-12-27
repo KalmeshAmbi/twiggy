@@ -1,0 +1,224 @@
+:root {
+  color-scheme: light; --paper:#fff; --surface:#fff; --ink:#222327;
+  --muted:#61636b; --line:#e5e5e8; --accent:#d9460b; --accent-dark:#b63200;
+  --soft:#ffe8d8; --green:#246246; --radius:18px; font-family: "Segoe UI", system-ui, sans-serif;
+}
+* {box-sizing:border-box}
+body {margin:0; background:var(--paper); color:var(--ink); min-width:280px}
+button,input,textarea,select {font:inherit; color:inherit}
+button {background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.6rem .8rem; cursor:pointer; min-height:42px; line-height:1.15}
+button:hover {border-color:#c49070}
+button:disabled {cursor:default; opacity:.5}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible {outline:3px solid #106950; outline-offset:3px}
+a {color:inherit}
+input:not([type=checkbox]),select,textarea {width:100%; border:1px solid var(--line); background:var(--surface); padding:.68rem .8rem; border-radius:10px; min-height:42px}
+textarea {resize:vertical; max-height:120px}
+label {display:grid; gap:.38rem}
+.filter {display:flex; align-items:center; gap:.35rem; white-space:nowrap}
+h1,h2,h3,p {margin-top:0}
+h1,h2,.brand {font-weight:750;letter-spacing:-.04em}
+h1 {font-size:clamp(1.75rem,4vw,2.8rem); letter-spacing:-.035em}
+h2 {font-size:1.45rem; letter-spacing:-.02em}
+.primary {background:var(--accent); border-color:var(--accent); color:white; font-weight:650}
+.primary:hover {background:var(--accent-dark); border-color:var(--accent-dark)}
+.full {width:100%}
+.icon {display:inline-grid; place-items:center; min-width:42px; padding:.4rem .65rem}
+
+.muted {color:var(--muted)}
+.small-heading {font:700 .77rem system-ui; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin:0 0 .7rem}
+.recent {display:grid; gap:6px; color:var(--muted); font-size:.85rem}
+.recent button {text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.prompts {display:flex; flex-wrap:wrap; gap:8px; margin:18px 0}
+.prompts button {border-radius:999px; color:#763318; background:#fff9f1; font-size:.88rem}
+.chat-panel {display:grid; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius)}
+.messages {min-height:145px; display:flex; flex-direction:column; gap:.65rem; padding:16px; overflow-wrap:anywhere}
+.messages p {margin:0; white-space:pre-wrap}
+.greeting,.reply,.user-message {padding:.78rem .9rem; border-radius:13px; max-width:92%; line-height:1.55; align-self:flex-start}
+.greeting,.reply {background:#f7eee3}
+.user-message {background:var(--soft); align-self:flex-end}
+#composer {display:flex; align-items:flex-end; gap:7px; padding:10px; border-top:1px solid var(--line); background:var(--surface); border-radius:0 0 var(--radius) var(--radius)}
+#composer textarea {border:0; min-height:43px}
+.send {min-width:44px; font-size:1.35rem}
+
+.cart-header {display:flex; justify-content:space-between; align-items:center; margin-bottom:18px}
+.cart-header h2 {margin:0}
+#cart-items {display:grid; gap:.65rem; min-height:95px}
+.line-item,.card,.order-row,.stack.settings,.checkout-box {border:1px solid var(--line); border-radius:var(--radius); padding:14px; background:var(--surface)}
+.line-item {padding:12px; min-width:0}
+.line-item h3,.card h3 {margin:0 0 .4rem; font-size:1rem}
+.line-item p,.card p {font-size:.87rem; margin:.45rem 0}
+.row {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px}
+.quantity {display:flex; align-items:center; gap:7px}
+.quantity button {min-width:36px; padding:.3rem}
+.cart-footer {margin-top:auto; padding-top:1rem}
+.subtotal {display:flex; justify-content:space-between; border-top:1px solid var(--line); padding:1rem 0}
+
+#query {flex:1 1 auto; min-width:0}
+
+.card {display:flex; flex-direction:column; gap:.35rem; min-width:0; padding:18px}
+.card footer {margin-top:auto}
+.card .subtle {text-align:left; padding:0; min-height:35px; border:0; background:none; text-decoration:underline; color:var(--accent-dark)}
+.diet {font-size:.78rem; font-weight:700; color:#811d16}
+.diet.green {color:var(--green)}
+.fields {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.stack {display:grid; gap:.75rem}
+.settings {max-width:550px; margin-bottom:18px}
+.settings h2 {margin:0}
+output {overflow-wrap:anywhere}
+dialog {width:min(480px,calc(100% - 28px)); border:1px solid var(--line); border-radius:22px; background:var(--surface); padding:24px; color:var(--ink); max-height:90dvh; overflow:auto}
+dialog::backdrop,.scrim {background:#3520158c}
+.close-form {float:right}
+#account-error,#checkout-error,#notice {padding:.6rem .8rem; border-radius:8px; background:#ffeadb; color:#72200c}
+.trace {font-size:.82rem; color:#65574c; background:#fff8f0; padding:.5rem .75rem; border-radius:9px}
+.trace summary {cursor:pointer}
+.trace pre {white-space:pre-wrap; overflow-wrap:anywhere}
+.checkout-box ul {padding-left:1.25rem}
+.checkout-box button {margin-top:10px}
+#next-page,#back-browse {margin:12px 0}
+.status {color:var(--green); font-weight:700}
+.timeline {padding-left:1.25rem; line-height:1.65}
+.sr,.skip:not(:focus) {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+.skip:focus {position:fixed; top:5px; left:5px; z-index:30; background:white; padding:.5rem}
+[hidden] {display:none!important}
+:root {--width:1200px; --gutter:clamp(18px,5vw,64px)}
+.top {background:white; position:sticky; top:0; z-index:8; box-shadow:0 2px 14px #2d20150b; border-bottom:1px solid #eee}
+.bar,main {width:min(calc(100% - 2 * var(--gutter)),var(--width)); margin:auto}
+.bar,.bar nav,.brand,.location,#cart-toggle {display:flex; align-items:center; gap:10px}
+.bar {min-height:78px; gap:24px}
+.brand {font-size:1.87rem; font-weight:850; color:var(--accent); letter-spacing:-.075em; text-decoration:none}
+.brand span {width:39px;height:39px;display:grid;place-content:center;background:#fa560b;color:white;font:italic 900 32px/1 Georgia;border-radius:15px 15px 15px 5px;padding-bottom:5px}
+.bar button {background:none;border:none;font-weight:600;border-radius:9px;white-space:nowrap}
+.bar button:hover,.bar button[aria-current],.genie-link span,.location span {color:var(--accent)}
+.bar nav {margin-left:auto;gap:16px}
+.location {font-size:.95rem;gap:7px}
+.location span {font-size:1.35rem}
+#cart-toggle {background:#fff1e8;color:var(--accent-dark);padding:10px 16px}
+#bag-count {display:inline-grid;place-items:center;min-width:21px;height:21px;border-radius:7px;background:var(--accent);color:white;font-size:.8rem}
+main {padding:28px 0 60px;outline:none}
+.view {min-width:0}
+.hero {position:relative;overflow:hidden;display:flex;align-items:center;min-height:265px;background:#a43210 url('/static/hero.png') right 48%/cover;color:white;border-radius:25px}
+.hero::before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#74200688,transparent 72%)}
+.hero-copy {position:relative;width:62%;padding:30px clamp(25px,4.5vw,60px)}
+.hero-copy p {font-weight:650;font-size:1rem;letter-spacing:.01em;margin-bottom:12px}
+.hero-copy p span {color:#ffdfaa;font-size:1.25rem}
+.hero h1 {font-size:clamp(2.1rem,4vw,3.4rem);line-height:1.05;margin-bottom:24px;text-wrap:balance;max-width:570px}
+#quick-ask {display:flex;align-items:center;gap:6px;background:white;color:var(--ink);border-radius:14px;padding:6px;max-width:540px;box-shadow:0 3px 14px #52180526}
+#quick-ask input {min-width:0;border:0;flex:1;padding-left:12px;background:white}
+#quick-ask button {white-space:nowrap;font-size:.92rem;border-radius:10px;padding:12px 18px}
+#categories {padding:30px 0 25px;border-bottom:1px solid var(--line);margin-bottom:26px}
+#categories h2,.browse-title h2 {font-size:1.55rem;margin-bottom:18px}
+#cuisines {display:flex;gap:12px;justify-content:space-between;overflow-x:auto;padding:5px 4px 10px;scrollbar-width:thin}
+#cuisines button {display:grid;justify-items:center;gap:12px;flex:1 0 105px;font-size:.93rem;font-weight:600;white-space:nowrap;border:0;padding:0 0 4px;background:none}
+.food-photo {display:block;background:url('/static/cuisines.png') no-repeat;background-size:300% 300%;background-color:#f7dcc9;position:relative}
+#cuisines .food-photo {width:clamp(82px,8vw,110px);aspect-ratio:1;border-radius:50%;box-shadow:0 3px 9px #19130d17}
+#cuisines button:hover .food-photo,#cuisines [aria-pressed=true] .food-photo {outline:3px solid #e95513;outline-offset:3px}
+#cuisines [aria-pressed=true] {color:var(--accent)}
+.browse-title {display:flex;align-items:center;gap:15px;justify-content:space-between}
+.browse-title h2 {margin:0}
+#search {display:flex;gap:10px;align-items:center;margin:18px 0 22px;flex-wrap:wrap}
+#query {flex:1 1 260px;min-width:0;background:#f7f7f8;border:1px solid #f0f0f1}
+#sort {width:auto;padding:10px;min-height:44px}
+.filter {padding:10px 14px;border:1px solid var(--line);border-radius:12px;font-size:.9rem;font-weight:550;cursor:pointer}
+.filter input {accent-color:var(--accent);width:16px;height:16px;margin:0 4px 0 0}
+.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 22px}
+.restaurant {text-align:left;border:0;border-radius:16px;background:none;padding:0;display:flex;flex-direction:column;gap:7px;min-width:0}
+.restaurant .food-photo {width:100%;aspect-ratio:1.65;border-radius:16px;overflow:hidden;background-size:300% auto}
+.restaurant .food-photo::after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,#2212026b)}
+.restaurant .row {margin-top:5px;width:100%;flex-wrap:nowrap}
+.restaurant strong {font-size:1.13rem;letter-spacing:-.03em}
+.restaurant .muted {font-size:.92rem}
+.rating,.eta {font-size:.82rem;font-weight:700;padding:5px 8px;border-radius:7px;white-space:nowrap}
+.rating {color:#13703f;background:#e6f6eb}
+.eta {position:absolute;bottom:12px;left:12px;background:white;z-index:1}
+.restaurant:hover strong {color:var(--accent)}
+.card button:not(.subtle) {color:#158249;border:1px solid #aedfc6;font-weight:750;min-width:80px}
+.card .muted {font-size:.85rem}
+.empty {grid-column:1/-1;padding:25px 0}
+#notice {pointer-events:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:18;max-width:85vw;box-shadow:0 3px 15px #2b15152b}
+.cart {display:none;position:fixed;inset:0 0 0 auto;width:min(385px,100%);z-index:12;background:white;box-shadow:0 10px 35px #29170d34;padding:24px;overflow:auto}
+.cart.open {display:flex;flex-direction:column}
+body:has(.cart.open) #notice {bottom:auto;top:90px;z-index:10}
+.scrim {position:fixed;inset:0;z-index:11}
+.chat-view {display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px}
+.sidebar {padding:16px;border-right:1px solid var(--line)}
+.small-heading {margin-top:26px}
+.chat-body {min-width:0}
+.chat-body h1 {font-size:2rem;margin-bottom:10px;color:var(--accent-dark)}
+.chat-panel {box-shadow:0 8px 40px #1b15200a}
+.messages {height:clamp(260px,calc(100dvh - 350px),850px);overflow:auto}
+.messages .grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.chat-open .cart {display:flex;flex-direction:column;position:sticky;top:105px;max-height:calc(100dvh - 130px);height:auto;min-height:400px;width:auto;box-shadow:none;z-index:1;border-radius:20px;border:1px solid var(--line);margin-top:28px}
+.chat-open .layout {display:grid;width:min(calc(100% - 2 * var(--gutter)),var(--width));margin:auto;grid-template-columns:minmax(0,1fr) 300px;gap:24px}
+.chat-open main {width:100%}
+.chat-open #close-cart,.chat-open #cart-toggle {display:none}
+@media(max-width:1120px) {
+  .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bar,.bar nav {gap:8px}
+  .chat-view {grid-template-columns:180px minmax(0,1fr);gap:14px}
+  .chat-open .layout {grid-template-columns:minmax(0,1fr) 260px;gap:12px}
+  .chat-open .cart {padding:14px}
+  .hero-copy {width:65%}
+}
+@media(max-width:930px) {
+  .chat-open .layout {display:block}
+  .chat-open .cart {display:none}
+  .chat-open #close-cart,.chat-open #cart-toggle {display:flex}
+  .chat-open .cart.open,.cart.open {display:flex;position:fixed;inset:auto 0 0;max-height:82dvh;min-height:0;width:auto;z-index:12;border-radius:24px 24px 0 0;padding:20px}
+  .bar nav button {padding:8px}
+  .bar nav {gap:3px}
+  .hero-copy {width:70%}
+  .hero {background-position:65% center}
+  .hero::before {background:linear-gradient(90deg,#641604d6,transparent 90%)}
+  .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bar {flex-wrap:wrap;justify-content:space-between;padding:10px 0}
+  .bar nav {order:4;width:100%;justify-content:space-between}
+  .bar nav button {flex:1}
+  main {padding-top:18px}
+  .messages {height:calc(100dvh - 400px)}
+}
+@media(max-width:620px) {
+  :root {--gutter:15px}
+  .brand {font-size:1.42rem}
+  .brand span {height:30px;width:30px;font-size:24px;border-radius:11px 11px 11px 4px}
+  .bar {gap:5px}
+  .bar nav button,.location,#cart-toggle {font-size:.85rem;padding:6px;min-height:36px}
+  .location {gap:3px}
+  #cart-toggle {gap:5px}
+  #cart-toggle>span:first-child {display:none}
+  .hero {min-height:222px;background-position:68% center;border-radius:18px}
+  .hero-copy {width:100%;padding:22px 16px}
+  .hero-copy p {font-size:.85rem}
+  .hero h1 {font-size:2rem;max-width:67%;margin-bottom:20px}
+  #quick-ask button {padding:10px;font-size:.8rem}
+  #quick-ask input {font-size:.83rem;padding:7px}
+  #categories {padding:22px 0 14px;margin-bottom:20px}
+  #categories h2,.browse-title h2 {font-size:1.26rem;margin-bottom:10px}
+  #cuisines {gap:14px}
+  #cuisines button {flex:0 0 82px;font-size:.78rem;gap:9px}
+  #cuisines .food-photo {width:72px}
+  #search {gap:7px;margin-top:10px}
+  #query {flex:1 1 65%;font-size:.88rem}
+  #search select,.filter {font-size:.78rem;padding:8px;min-height:38px}
+  #search button {font-size:.84rem}
+  .grid {gap:20px 12px}
+  .restaurant .food-photo {aspect-ratio:1.2}
+  .restaurant strong {font-size:.97rem}
+  .restaurant .muted {font-size:.78rem}
+  .restaurant .row {align-items:flex-start}
+  .rating,.eta {font-size:.72rem;padding:4px 6px}
+  .eta {left:8px;bottom:8px}
+  .grid:has(.card) {grid-template-columns:1fr}
+  .chat-view {display:flex;flex-direction:column;gap:5px}
+  .sidebar {padding:0;border:0;display:flex;gap:8px;overflow:auto}
+  .sidebar .full {width:auto;white-space:nowrap}
+  .small-heading {display:none}
+  .recent {display:flex;align-items:center;white-space:nowrap}
+  .recent button {max-width:160px}
+  .chat-body h1 {font-size:1.55rem;margin:12px 0}
+  .prompts {flex-wrap:nowrap;overflow:auto;margin:10px 0}
+  .prompts button {white-space:nowrap;font-size:.8rem}
+  #composer {position:sticky;bottom:0}
+  .messages {min-height:220px;height:calc(100dvh - 385px)}
+  .settings {min-width:0}
+  .fields {grid-template-columns:1fr}
+}

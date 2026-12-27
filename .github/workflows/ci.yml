@@ -1,0 +1,49 @@
+name: Verify Twiggy
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: twiggy
+          POSTGRES_PASSWORD: twiggy
+          POSTGRES_DB: twiggy_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U twiggy -d twiggy_test" --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      TWIGGY_DATABASE_URL: postgresql+asyncpg://twiggy:twiggy@127.0.0.1:5432/twiggy_test
+      TWIGGY_EVAL_ENABLED: "true"
+      TWIGGY_SIMULATION_SPEED: "300"
+      TWIGGY_TEST_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --all-groups
+      - run: uv run ruff check .
+      - run: uv run mypy app
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run python -m scripts.download_dataset
+      - run: uv run alembic upgrade head
+      - run: uv run python -m scripts.seed
+      - run: |
+          uv run uvicorn app.main:app --port 8000 > web.log 2>&1 &
+          uv run python -m app.worker > worker.log 2>&1 &
+          for n in $(seq 1 30); do
+            if curl -fsS "$TWIGGY_TEST_URL/ready"; then break; fi
+            sleep 1
+          done
+          curl -fsS "$TWIGGY_TEST_URL/ready"
+          uv run pytest
+          uv run python -m scripts.mcp_smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twiggy-verification
+          path: |
+            evidence/
+            web.log
+            worker.log

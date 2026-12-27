@@ -1,0 +1,17 @@
+.env
+.venv/
+.python/
+.uv-cache/
+.playwright/
+.pg/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+data/
+evidence/
+evals/results/latest.*
+!.env.example
+.python-lint-backup/
+.venv-lint-backup/
+.uv-cache-lint-backup/

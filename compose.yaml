@@ -1,0 +1,59 @@
+x-app: &app
+  build: .
+  environment: &app-env
+    TWIGGY_DATABASE_URL: postgresql+asyncpg://twiggy:${POSTGRES_PASSWORD:-twiggy}@db:5432/twiggy
+    TWIGGY_BASE_URL: ${TWIGGY_BASE_URL:-http://127.0.0.1:8000}
+    TWIGGY_MCP_URL: http://127.0.0.1:8000/mcp
+    TWIGGY_ALLOWED_ORIGINS: '${TWIGGY_ALLOWED_ORIGINS:-["http://127.0.0.1:8000","http://localhost:8000"]}'
+    TWIGGY_EVAL_ENABLED: ${TWIGGY_EVAL_ENABLED:-false}
+    TWIGGY_SECURE_COOKIES: ${TWIGGY_SECURE_COOKIES:-false}
+    TWIGGY_LLM_PROVIDER: ${TWIGGY_LLM_PROVIDER:-gemini}
+    TWIGGY_LLM_MODEL: ${TWIGGY_LLM_MODEL:-gemini-2.5-flash}
+    TWIGGY_GEMINI_API_KEY: ${TWIGGY_GEMINI_API_KEY:-}
+    TWIGGY_SIMULATION_SPEED: ${TWIGGY_SIMULATION_SPEED:-60}
+  init: true
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: twiggy
+      POSTGRES_USER: twiggy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-twiggy}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twiggy -d twiggy"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "127.0.0.1:${TWIGGY_DB_PORT:-5432}:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+  setup:
+    <<: *app
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - dataset:/srv/twiggy/data
+    command: ["sh", "-ec", "python -m scripts.download_dataset && alembic upgrade head && python -m scripts.seed"]
+  web:
+    <<: *app
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    ports:
+      - "${TWIGGY_BIND:-127.0.0.1}:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  worker:
+    <<: *app
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    command: ["python", "-m", "app.worker"]
+volumes:
+  db:
+  dataset:

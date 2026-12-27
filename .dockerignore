@@ -1,0 +1,15 @@
+.git
+.env
+*
+!app
+!app/**
+!scripts
+!scripts/**
+!migrations
+!migrations/**
+!alembic.ini
+!pyproject.toml
+!uv.lock
+!.python-version
+!Dockerfile
+**/__pycache__

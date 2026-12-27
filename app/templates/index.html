@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fbf5ed">
+  <title>Twiggy Genie · Find your next meal</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to ordering</a>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="/" aria-label="Twiggy home"><span aria-hidden="true">t</span>twiggy</a>
+    <button class="location" type="button" data-view="profile"><span aria-hidden="true">⌖</span> <b id="city-label">Bengaluru</b> <span aria-hidden="true">⌄</span></button>
+    <nav aria-label="Main navigation">
+      <button type="button" data-view="browse" aria-current="page">Explore</button>
+      <button type="button" data-view="chat" class="genie-link"><span aria-hidden="true">✦</span> Genie</button>
+      <button type="button" data-view="orders">Orders</button>
+      <button type="button" data-view="profile" id="profile-link">Sign in</button>
+    </nav>
+    <button type="button" id="cart-toggle" aria-label="Open cart" aria-controls="cart" aria-expanded="false">
+      <span aria-hidden="true">▣</span> Cart <span id="bag-count">0</span>
+    </button>
+  </div>
+</header>
+<div class="layout">
+  <main id="main" tabindex="-1">
+    <p id="notice" role="status" hidden></p>
+    <section id="browse" class="view">
+      <section class="hero" id="hero">
+        <div class="hero-copy">
+          <p><span aria-hidden="true">✦</span> Genie · Your food assistant</p>
+          <h1>What are you craving today?</h1>
+          <form id="quick-ask">
+            <label class="sr" for="quick-message">Ask Genie</label>
+            <input id="quick-message" placeholder="Try “Spicy veg food under ₹300”" maxlength="2500" required>
+            <button type="submit" class="primary">Ask Genie <span aria-hidden="true">↗</span></button>
+          </form>
+        </div>
+      </section>
+      <section id="categories">
+        <h2>Explore by cuisine</h2>
+        <div id="cuisines" aria-label="Cuisine filters"></div>
+      </section>
+      <div class="browse-title">
+        <h2 id="browse-heading" tabindex="-1">Restaurants near you</h2>
+        <button type="button" id="back-browse" hidden>← All restaurants</button>
+      </div>
+      <form id="search">
+        <label class="sr" for="query">Search dishes</label>
+        <input id="query" name="query" type="search" placeholder="Search dishes or restaurants" maxlength="120">
+        <button class="primary" type="submit">Search</button>
+        <select id="sort" aria-label="Sort by"><option value="rating">Top rated</option><option value="eta">Fastest delivery</option><option value="price">Lowest price</option></select>
+        <label class="filter"><input name="veg" type="checkbox"> Veg only</label>
+        <label class="filter"><input name="openNow" type="checkbox" checked> Open now</label>
+      </form>
+      <div id="dishes" class="grid" aria-live="polite"></div>
+      <button type="button" id="next-page" hidden>Load more</button>
+    </section>
+    <section id="chat" class="view chat-view" hidden>
+      <aside class="sidebar" id="sidebar" aria-label="Conversation history">
+        <button class="primary full" type="button" id="new-chat">＋ New chat</button>
+        <h2 class="small-heading">Recent chats</h2>
+        <div id="recent" class="recent">Your conversations will appear here.</div>
+      </aside>
+      <div class="chat-body">
+        <h1>✦ Genie</h1>
+        <div class="prompts" aria-label="Suggested requests">
+          <button type="button" data-prompt="Order something spicy under ₹300, vegetarian and no peanuts">Spicy under ₹300</button>
+          <button type="button" data-prompt="Show me Jain dishes that arrive within 30 minutes">Quick Jain meals</button>
+          <button type="button" data-prompt="Where is my food?">Track my order</button>
+        </div>
+      <div class="chat-panel">
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Messages">
+          <p class="greeting">Hi, I’m Genie. What would you like to eat or talk about?</p>
+        </div>
+        <form id="composer">
+          <label class="sr" for="message">Message Genie</label>
+          <textarea id="message" rows="1" maxlength="2500" placeholder="Ask Genie about food or anything else…" required></textarea>
+          <button class="icon" type="button" id="mic" aria-label="Dictate a message" hidden>◉</button>
+          <button class="primary send" type="submit" aria-label="Send message">↑</button>
+        </form>
+      </div>
+      </div>
+    </section>
+    <section id="orders" class="view" hidden>
+      <h1>Orders</h1>
+      <div id="order-list" class="stack"></div>
+    </section>
+    <section id="profile" class="view" hidden>
+      <h1>Your profile</h1>
+      <form id="profile-form" class="stack settings">
+        <label>Delivery address<input name="address" maxlength="240"></label>
+        <label>City<select name="city">{% for city in cities %}<option>{{ city }}</option>{% endfor %}</select></label>
+        <div class="fields">
+          <label>Latitude <input name="lat" type="number" min="-90" max="90" step="any"></label>
+          <label>Longitude <input name="lng" type="number" min="-180" max="180" step="any"></label>
+        </div>
+        <label>Diet<select name="diet"><option value="nonveg">All dishes</option><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option></select></label>
+        <label>Allergens (comma-separated)<input name="allergens" placeholder="peanuts, dairy"></label>
+        <label>Default budget in ₹<input name="budget" type="number" min=".01" max="999999" step=".01"></label>
+        <button class="primary" type="submit">Save profile</button>
+      </form>
+      <section class="settings stack">
+        <h2>MCP credentials</h2>
+        <button type="button" id="issue-token">Create seven-day token</button>
+        <output id="token-output"></output>
+        <button type="button" id="revoke-tokens">Revoke MCP tokens</button>
+        <button type="button" id="clear-memory">Clear preference memory</button>
+        <label class="filter"><input id="speech-output" type="checkbox"> Read Genie replies aloud</label>
+        <button type="button" id="logout">Sign out</button>
+      </section>
+    </section>
+  </main>
+  <aside class="cart" id="cart" aria-label="Your cart">
+    <div class="cart-header"><h2>Your cart</h2><button class="icon" type="button" id="close-cart" aria-label="Close cart">×</button></div>
+    <p class="muted">Simulated delivery</p>
+    <div id="cart-items" aria-live="polite"><p class="muted">Your cart is empty.</p></div>
+    <div class="cart-footer">
+      <div class="subtotal"><span>Payable total</span><strong id="total">₹0</strong></div>
+      <button class="primary full" type="button" id="preview-cart" disabled>Review order</button>
+    </div>
+  </aside>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<dialog id="account">
+  <form method="dialog" class="close-form"><button aria-label="Close sign in" class="icon">×</button></form>
+  <h2 id="account-title">Create an account</h2>
+  <p>Sign in to use Genie, manage your cart and track simulated orders.</p>
+  <form id="account-form" class="stack">
+    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+    <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+    <label id="account-city">City<select name="city">{% for city in cities %}<option>{{ city }}</option>{% endfor %}</select></label>
+    <p id="account-error" role="alert" hidden></p>
+    <button type="submit" class="primary" id="account-submit">Create account</button>
+    <button type="button" id="account-mode">I already have an account</button>
+  </form>
+</dialog>
+<dialog id="checkout">
+  <form method="dialog" class="close-form"><button class="icon" aria-label="Close order review">×</button></form>
+  <h2 id="checkout-title">Review your order</h2>
+  <div id="checkout-content"></div>
+  <p id="checkout-error" role="alert" hidden></p>
+  <button class="primary full" type="button" id="place">Confirm order</button>
+</dialog>
+<dialog id="track-dialog">
+  <form method="dialog" class="close-form"><button class="icon" aria-label="Close tracking">×</button></form>
+  <h2>Delivery status</h2>
+  <div id="track-content" aria-live="polite"></div>
+</dialog>
+</body>
+</html>
