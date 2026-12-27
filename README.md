@@ -2,6 +2,8 @@
 
 Twiggy is a simulated food delivery service for six Indian cities. Browse menus as a guest, sign in to order, or connect an MCP client. The web assistant uses Gemini through Google's Python SDK. All orders are simulations.
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries, checkout, delivery tracking and deployment.
+
 ```mermaid
 flowchart LR
   Browser --> FastAPI
